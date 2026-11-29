@@ -2782,7 +2782,7 @@
   "q-sqlvm-failure": {
    "type": "question",
    "text": "For SQL Server running in a virtual machine, which failure must you survive?",
-   "help": "Zone, region and data-loss failures need different tools. A copy that follows every write also copies a deletion, so redundancy never replaces a backup. Run the wizard again for each failure you must survive.",
+   "help": "Azure's own VM recovery does not keep SQL Server available: the instance can fail while the VM is healthy. Zone, region and data-loss failures need different tools. A copy that follows every write also copies a deletion, so redundancy never replaces a backup. Run the wizard again for each failure you must survive.",
    "options": [
     {
      "id": "zone",
@@ -2792,12 +2792,12 @@
     {
      "id": "region",
      "label": "A whole Azure region is unavailable",
-     "next": "r-sqlvm-region"
+     "next": "q-sqlvm-region"
     },
     {
      "id": "data-loss",
      "label": "Data is deleted, corrupted or encrypted by ransomware",
-     "next": "r-sqlvm-backup"
+     "next": "q-sqlvm-backup"
     }
    ],
    "sources": [
@@ -2805,6 +2805,18 @@
      "title": "Business continuity and HADR for SQL Server on Azure VMs",
      "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/business-continuity-high-availability-disaster-recovery-hadr-overview",
      "quote": "It's up to you to ensure that your database systems have HADR capabilities that meet your business requirements for recovery time objective (RTO), recovery point objective (RPO), and service-level agreement (SLA).",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Business continuity and HADR for SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/business-continuity-high-availability-disaster-recovery-hadr-overview",
+     "quote": "It's possible for the SQL Server instance to fail while the VM is online and healthy.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Backup and restore for SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/backup-restore",
+     "quote": "you should still back up your SQL Server databases to protect against application or user errors, such as inadvertent data insertions or deletions.",
      "retrieved": "2026-11-18"
     }
    ]
@@ -2815,11 +2827,16 @@
    "summary": "Azure's own VM healing does not protect SQL Server inside the VM, so you build the high availability with SQL Server features, such as an availability group across zones.",
    "actions": [
     "Deploy the availability group replicas on VMs in different availability zones.",
-    "Plan a domain controller VM, because Windows Server Failover Clustering needs an Active Directory domain."
+    "Plan a domain controller VM, because Windows Server Failover Clustering needs an Active Directory domain.",
+    "Deploy the VMs to multiple subnets in the same virtual network, so the listener needs no Azure Load Balancer or distributed network name (DNN).",
+    "Test the design under load to confirm it meets your performance and availability targets."
    ],
    "caveats": [
     "Azure's built-in high-availability mechanisms help protect the VM but not SQL Server running inside it, and they do not guarantee your SLA, RTO or RPO.",
     "You own the RTO and RPO; this page gives no figure for an availability group.",
+    "A VM is either in an availability set or in availability zones, never both. An availability set only protects within one datacenter.",
+    "Zones add network latency between replicas, which can slow the primary and raise the chance of data loss in an unplanned failover.",
+    "Data sent between zones is charged.",
     "Failover cluster instances use shared storage and protect at the instance level; this wizard does not cover that route."
    ],
    "sources": [
@@ -2852,21 +2869,69 @@
      "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/business-continuity-high-availability-disaster-recovery-hadr-overview",
      "quote": "It's up to you to ensure that your database systems have HADR capabilities that meet your business requirements for recovery time objective (RTO), recovery point objective (RPO), and service-level agreement (SLA).",
      "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Always On availability group on SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/availability-group-overview",
+     "quote": "Availability Zones protect against the failure of an entire data center",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Always On availability group on SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/availability-group-overview",
+     "quote": "Deploy your SQL Server VMs to multiple subnets whenever possible to avoid the dependency on an Azure Load Balancer or a distributed network name (DNN) to route traffic to your availability group listener.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Always On availability group on SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/availability-group-overview",
+     "quote": "It's important to test the proposed solution under load and ensure that it meets SLAs for both performance and availability.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Always On availability group on SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/availability-group-overview",
+     "quote": "When creating Azure VMs, you must choose between configuring Availability Sets vs Availability Zones. An Azure VM can't participate in both.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Always On availability group on SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/availability-group-overview",
+     "quote": "Placing a set of VMs in the same availability set protects from outages within a data center caused by equipment failure",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Always On availability group on SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/availability-group-overview",
+     "quote": "This might cause delays on the primary replica as well as increase the chance of data loss in the event of an unplanned failover.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Business continuity and HADR for SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/business-continuity-high-availability-disaster-recovery-hadr-overview",
+     "quote": "There will be additional charges for network-to-network transfers between availability zones.",
+     "retrieved": "2026-11-18"
     }
    ]
   },
   "r-sqlvm-region": {
    "type": "result",
-   "title": "Extend the availability group to a second region, or use log shipping, blob backups or Site Recovery",
-   "summary": "For a regional outage you run replicas, shipped logs or restorable backups in another region; Azure does not do it for you.",
+   "title": "Extend the availability group to a second region",
+   "summary": "An Always On availability group replica on a SQL Server VM in another region gives database-level disaster recovery. The remote replica normally uses asynchronous commit and manual failover, so a forced failover can still lose some data. Azure does not do this for you.",
    "actions": [
-    "For the smallest data loss, add availability group replicas in another region and connect the two virtual networks.",
-    "If that is too costly, choose from log shipping, SQL Server backups in Azure Blob storage, or Azure Site Recovery for the VM."
+    "Build a SQL Server VM in the second region and connect the two virtual networks with peering or a VPN gateway.",
+    "Put a domain controller in the second region, so authentication works if the primary site is down.",
+    "Add the VM to the availability group as a replica with asynchronous commit and manual failover.",
+    "Set MultiSubnetFailover=Yes in client connection strings, and RegisterAllProvidersIP=1 on the cluster, so clients find the new primary after failover.",
+    "Other disaster recovery routes on the same Microsoft page are log shipping and SQL Server backups in Azure Blob storage."
    ],
    "caveats": [
     "Each region has its own virtual network, so cross-region replicas need network-to-network connectivity.",
-    "Log shipping needs an Azure file share.",
-    "Site Recovery replicates the whole VM, not the database."
+    "Failing over to an asynchronous replica can lose data. For a planned failover with no loss, switch it to synchronous commit and wait until it is synchronized.",
+    "Data replicated between regions is charged as outbound data.",
+    "Site Recovery can orchestrate the application tiers around the database failover, but an availability group does not support Site Recovery's test failover natively.",
+    "With Software Assurance, or pay-as-you-go with every replica in Azure, a passive disaster recovery replica needs no extra SQL Server license; set the HA/DR license type on the VM.",
+    "Log shipping needs an Azure file share."
    ],
    "sources": [
     {
@@ -2896,14 +2961,68 @@
     {
      "title": "Business continuity and HADR for SQL Server on Azure VMs",
      "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/business-continuity-high-availability-disaster-recovery-hadr-overview",
-     "quote": "A disaster recovery solution that replicates VMs from a primary site to a secondary site.",
+     "quote": "Expanding availability replicas to run across multiple datacenters in Azure VMs adds further disaster recovery coverage.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Configure an availability group across Azure regions - SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/availability-group-manually-configure-multiple-regions",
+     "quote": "When availability group replicas are on Azure virtual machines in different Azure regions, you can connect the virtual networks by using",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Configure an availability group across Azure regions - SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/availability-group-manually-configure-multiple-regions",
+     "quote": "is necessary to provide authentication if the primary site isn't available.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Configure an availability group across Azure regions - SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/availability-group-manually-configure-multiple-regions",
+     "quote": "A replica in a remote Azure region should be set to asynchronous replication with manual failover.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Configure an availability group across Azure regions - SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/availability-group-manually-configure-multiple-regions",
+     "quote": "the client connection strings to set MultiSubnetFailover=Yes",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Configure an availability group across Azure regions - SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/availability-group-manually-configure-multiple-regions",
+     "quote": "While the replica is asynchronous, failover is vulnerable to potential data loss. To fail over without data loss, change the availability mode to synchronous and set the failover mode to automatic.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Configure an availability group across Azure regions - SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/availability-group-manually-configure-multiple-regions",
+     "quote": "This architecture incurs outbound data charges for data replicated between Azure regions.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Set up disaster recovery for SQL Server",
+     "url": "https://learn.microsoft.com/azure/site-recovery/site-recovery-sql",
+     "quote": "Some BCDR technologies such as SQL Always On don't natively support test failover.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Set up disaster recovery for SQL Server",
+     "url": "https://learn.microsoft.com/azure/site-recovery/site-recovery-sql",
+     "quote": "Because replication to the secondary replica is asynchronous, there's some data loss.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Business continuity and HADR for SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/business-continuity-high-availability-disaster-recovery-hadr-overview",
+     "quote": "You also qualify for license-free DR replicas with pay-as-you-go licensing if all replicas are hosted in Azure.",
      "retrieved": "2026-11-18"
     }
    ]
   },
   "r-sqlvm-backup": {
    "type": "result",
-   "title": "Back up the databases with Automated Backup or Azure Backup, and test a restore",
+   "title": "Back up the databases with Automated Backup, and test a restore",
    "summary": "SQL Server on Azure VMs can back up user databases on a schedule to a storage account you choose, with retention up to 90 days.",
    "actions": [
     "Enable Automated Backup with a retention period that covers how long it takes you to notice bad data, in a container you create (not the default $logs).",
@@ -4023,6 +4142,236 @@
      "title": "Backup, restore, and recovery guidance for Azure Synapse dedicated SQL pools",
      "url": "https://learn.microsoft.com/troubleshoot/azure/synapse-analytics/dedicated-sql/backup-restore/dsql-maint-backup-restore-guidance",
      "quote": "After the restore, you have the dedicated SQL pool online. Pause it indefinitely to save compute costs.",
+     "retrieved": "2026-11-18"
+    }
+   ]
+  },
+  "q-sqlvm-region": {
+   "type": "question",
+   "text": "In a regional outage, can you lose about five minutes of data, or up to an hour if you need an application-consistent copy?",
+   "help": "Site Recovery copies the whole VM and needs no second SQL Server running, and recovery typically takes under 15 minutes, but its recovery point is five minutes (crash-consistent) or one hour (application-consistent). For less data loss, Microsoft points to SQL Server's own technologies, such as an availability group replica in the second region.",
+   "options": [
+    {
+     "id": "yes",
+     "label": "Yes, minutes of lost data are acceptable",
+     "next": "r-sqlvm-asr"
+    },
+    {
+     "id": "no",
+     "label": "No, data loss must be as small as possible",
+     "next": "r-sqlvm-region"
+    }
+   ],
+   "sources": [
+    {
+     "title": "Set up disaster recovery for SQL Server",
+     "url": "https://learn.microsoft.com/azure/site-recovery/site-recovery-sql",
+     "quote": "One hour for application consistency and five minutes for crash consistency. If you are looking for lower RPO, use other BCDR technologies.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Set up disaster recovery for SQL Server",
+     "url": "https://learn.microsoft.com/azure/site-recovery/site-recovery-sql",
+     "quote": "RTO is typically less than 15 minutes.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Business continuity and HADR for SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/business-continuity-high-availability-disaster-recovery-hadr-overview",
+     "quote": "A cross-region solution helps protect against a complete site outage.",
+     "retrieved": "2026-11-18"
+    }
+   ]
+  },
+  "r-sqlvm-asr": {
+   "type": "result",
+   "title": "Replicate the SQL Server VM to a second region with Azure Site Recovery",
+   "summary": "Site Recovery replicates the whole VM, SQL Server included, to another region. Expect a recovery point of about five minutes (crash-consistent) or one hour (application-consistent), and recovery typically under 15 minutes.",
+   "actions": [
+    "Enable Azure-to-Azure replication for the SQL Server VM.",
+    "Have Active Directory in the target region: replicate the domain controller too, or run another one there.",
+    "Put the database, application and web tiers in one recovery plan, and test failover before you need it.",
+    "Check that the VM's disk write rate is within Site Recovery's limits."
+   ],
+   "caveats": [
+    "Site Recovery does not support guest clusters when replicating to another Azure region. Failover cluster instances on Storage Spaces Direct are the stated exception; for a Standard edition cluster, the page's route is to mirror to a standalone instance and replicate that.",
+    "If the VM is a publisher, distributor or subscriber in SQL Server replication, that replication must be rebuilt after a failover.",
+    "For a lower recovery point, use a SQL Server technology such as an availability group replica in the second region."
+   ],
+   "sources": [
+    {
+     "title": "Set up disaster recovery for SQL Server",
+     "url": "https://learn.microsoft.com/azure/site-recovery/site-recovery-sql",
+     "quote": "SQL Server on an Azure IaaS VM or at on-premises.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Set up disaster recovery for SQL Server",
+     "url": "https://learn.microsoft.com/azure/site-recovery/site-recovery-sql",
+     "quote": "One hour for application consistency and five minutes for crash consistency. If you are looking for lower RPO, use other BCDR technologies.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Set up disaster recovery for SQL Server",
+     "url": "https://learn.microsoft.com/azure/site-recovery/site-recovery-sql",
+     "quote": "Set up Active Directory in the secondary recovery site for SQL Server to run properly.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Set up disaster recovery for SQL Server",
+     "url": "https://learn.microsoft.com/azure/site-recovery/site-recovery-sql",
+     "quote": "Site Recovery orchestrates the test failover and the failover of your entire application with the help of recovery plans.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Set up disaster recovery for SQL Server",
+     "url": "https://learn.microsoft.com/azure/site-recovery/site-recovery-sql",
+     "quote": "Ensure that the data change rate observed on the machine is within",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Set up disaster recovery for SQL Server",
+     "url": "https://learn.microsoft.com/azure/site-recovery/site-recovery-sql",
+     "quote": "Site Recovery doesn't provide guest cluster support when replicating to an Azure region.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Set up disaster recovery for SQL Server",
+     "url": "https://learn.microsoft.com/azure/site-recovery/site-recovery-sql",
+     "quote": "Site Recovery supports replication of Failover Cluster Instances on Storage Spaces Direct.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Set up disaster recovery for SQL Server",
+     "url": "https://learn.microsoft.com/azure/site-recovery/site-recovery-sql",
+     "quote": "we recommend you protect the SQL Server cluster to a standalone SQL Server instance in the primary location and recover it in the secondary.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Set up disaster recovery for SQL Server",
+     "url": "https://learn.microsoft.com/azure/site-recovery/site-recovery-sql",
+     "quote": "If you fail over the publisher, distributor, or subscriber in a replication topology, you need to rebuild replication.",
+     "retrieved": "2026-11-18"
+    }
+   ]
+  },
+  "q-sqlvm-backup": {
+   "type": "question",
+   "text": "Do you need backups kept for months or years, restores from the Azure portal, or one place to manage backups for many SQL Server VMs?",
+   "help": "Automated Backup keeps up to 90 days in a storage account you choose and restores with SQL Server tools. Azure Backup is a separate service with long-term retention, portal restores and central management.",
+   "options": [
+    {
+     "id": "yes",
+     "label": "Yes, one or more of those",
+     "next": "r-sqlvm-azure-backup"
+    },
+    {
+     "id": "no",
+     "label": "No, up to 90 days with restores in SQL Server tools is enough",
+     "next": "r-sqlvm-backup"
+    }
+   ],
+   "sources": [
+    {
+     "title": "Backup and restore for SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/backup-restore",
+     "quote": "Backups are stored in Azure storage for up to 90 days.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Backup and restore for SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/backup-restore",
+     "quote": "With this service, you can centrally manage backups for multiple servers and thousands of databases. Databases can be restored to a specific point in time in the portal. It offers a customizable retention policy that can maintain backups for years.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Backup and restore for SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/backup-restore",
+     "quote": "perform a restore on your SQL VM using SQL Server Management Studio (SSMS) or Transact-SQL commands.",
+     "retrieved": "2026-11-18"
+    }
+   ]
+  },
+  "r-sqlvm-azure-backup": {
+   "type": "result",
+   "title": "Back up the databases with Azure Backup for SQL Server in Azure VMs",
+   "summary": "Azure Backup takes SQL-aware full, differential and log backups to a Recovery Services vault, with log backups as often as every 15 minutes and point-in-time restore, so deleted or corrupted data can be recovered.",
+   "actions": [
+    "Turn off the VM's Automated Backup first; Azure Backup needs it disabled.",
+    "Set a policy with log backups often enough for your recovery point, and retention long enough to notice bad data (it can keep backups for years).",
+    "For databases larger than 4 TB that need faster backup and restore, use the snapshot-based instance backup."
+   ],
+   "caveats": [
+    "Failover cluster instances are not supported. Availability groups are, and Azure Backup follows the group's backup preference.",
+    "SQL Server on Linux is not supported.",
+    "If log shipping is on, keep log backups out of the Azure Backup policy (full and differential only).",
+    "Cross-region restore is supported for standalone and availability group databases."
+   ],
+   "sources": [
+    {
+     "title": "About SQL Server Backup in Azure VMs",
+     "url": "https://learn.microsoft.com/azure/backup/backup-azure-sql-database",
+     "quote": "15 minute RPO (recovery point objective) with frequent log backups",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "About SQL Server Backup in Azure VMs",
+     "url": "https://learn.microsoft.com/azure/backup/backup-azure-sql-database",
+     "quote": "Workload aware backups that support all backup types - full, differential, and log",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Backup and restore for SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/backup-restore",
+     "quote": "Databases can be restored to a specific point in time in the portal.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Backup and restore for SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/backup-restore",
+     "quote": "To use Azure backup, you must first make sure Automated backup is disabled.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Backup and restore for SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/backup-restore",
+     "quote": "Establish retention policies to maintain backups for years.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Support matrix for SQL Server database and instance snapshot backups in Azure VMs",
+     "url": "https://learn.microsoft.com/azure/backup/sql-support-matrix",
+     "quote": "We recommend you use SQL Snapshot backup for databases larger than 4 TB for scenarios that require faster backup and restore performance.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Support matrix for SQL Server database and instance snapshot backups in Azure VMs",
+     "url": "https://learn.microsoft.com/azure/backup/sql-support-matrix",
+     "quote": "Failover Cluster Instance (FCI) isn't supported.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Backup and restore for SQL Server on Azure VMs",
+     "url": "https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/backup-restore",
+     "quote": "Detect and protect a SQL Server Always On configuration and honor the backup Availability Group backup preference.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Support matrix for SQL Server database and instance snapshot backups in Azure VMs",
+     "url": "https://learn.microsoft.com/azure/backup/sql-support-matrix",
+     "quote": "Linux isn't currently supported.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Support matrix for SQL Server database and instance snapshot backups in Azure VMs",
+     "url": "https://learn.microsoft.com/azure/backup/sql-support-matrix",
+     "quote": "if you enable log shipping, ensure that your policy only has full and/or differential backups enabled.",
+     "retrieved": "2026-11-18"
+    },
+    {
+     "title": "Support matrix for SQL Server database and instance snapshot backups in Azure VMs",
+     "url": "https://learn.microsoft.com/azure/backup/sql-support-matrix",
+     "quote": "Supported for databases protected as a standalone instance and/or as part of a SQL availability group.",
      "retrieved": "2026-11-18"
     }
    ]
