@@ -51,8 +51,8 @@ class RealTree(unittest.TestCase):
 
     def test_paths_counts(self):
         ps = w.paths(self.tree)
-        self.assertEqual(len(ps), 62)
-        self.assertEqual(len({r for _, r in ps}), 62)
+        self.assertEqual(len(ps), 64)
+        self.assertEqual(len({r for _, r in ps}), 64)
         # every result node is reachable by at least one path
         results = {n for n, v in self.tree["nodes"].items() if v["type"] == "result"}
         self.assertEqual({r for _, r in ps}, results)
@@ -127,8 +127,10 @@ class RealTree(unittest.TestCase):
                            (["yes", "key-vault", "region", "no"], "r-kv-custom"),
                            (["yes", "key-vault", "data-loss"], "r-kv-recovery"),
                            (["yes", "sql-vm", "zone"], "r-sqlvm-zone"),
-                           (["yes", "sql-vm", "region"], "r-sqlvm-region"),
-                           (["yes", "sql-vm", "data-loss"], "r-sqlvm-backup")]:
+                           (["yes", "sql-vm", "region", "yes"], "r-sqlvm-asr"),
+                           (["yes", "sql-vm", "region", "no"], "r-sqlvm-region"),
+                           (["yes", "sql-vm", "data-loss", "yes"], "r-sqlvm-azure-backup"),
+                           (["yes", "sql-vm", "data-loss", "no"], "r-sqlvm-backup")]:
             self.assertEqual(w.run(self.tree, trail)["result"]["node"], rid)
 
     def test_vm_region_names_site_recovery(self):
@@ -267,7 +269,7 @@ class Cli(unittest.TestCase):
         code, out = self.run_cli("run", TREE_PATH, "--answers", "no", "--json")
         self.assertEqual(json.loads(out)["result"]["node"], "r-define-targets")
         code, out = self.run_cli("paths", TREE_PATH)
-        self.assertIn("62 paths", out)
+        self.assertIn("64 paths", out)
         self.assertEqual(self.run_cli("bogus", TREE_PATH)[0], 2)
         self.assertEqual(self.run_cli("run", TREE_PATH)[0], 2)
 
